@@ -2,5 +2,5 @@ venv/
 .venv/
 __pycache__/
 *.pyc
-myacademic.db
+*.db
 .env
