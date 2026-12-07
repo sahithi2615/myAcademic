@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyAcademic | Student Dashboard</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/"><span class="brand-icon">✦</span> MyAcademic</a>
+  <nav><a class="active" href="/">Dashboard</a><a href="#calculator">SGPA Calculator</a><a href="#history">History</a><a href="/about">About</a></nav>
+  <a class="download" href="/report.pdf">↓ PDF Report</a>
+</header>
+<main class="wrap">
+  <section class="welcome">
+    <div><p class="eyebrow">YOUR ACADEMIC COMPANION</p><h1>Small steps. <span>Big goals.</span> 🎓</h1>
+    <p class="sub">Track your semester performance, understand your progress and plan your next goal.</p></div>
+    <div class="welcome-art">📚<span>✨</span></div>
+  </section>
+  <section class="stats">
+    <article class="stat purple"><div class="stat-icon">🏆</div><p>Overall CGPA</p><strong>{{ "%.2f"|format(cgpa) }}</strong><small>Out of 10.00</small></article>
+    <article class="stat pink"><div class="stat-icon">📘</div><p>Semesters saved</p><strong>{{ history|length }}</strong><small>Your academic timeline</small></article>
+    <article class="stat blue"><div class="stat-icon">🧮</div><p>Total credits</p><strong>{{ "%.1f"|format(total_credits) }}</strong><small>Credits completed</small></article>
+  </section>
+  <div class="grid">
+    <section class="panel calculator" id="calculator">
+      <div class="section-head"><div><p class="eyebrow">CALCULATE & SAVE</p><h2>SGPA Calculator</h2></div><span class="pill">JNTUK style</span></div>
+      <label>Semester name</label><input id="semester" placeholder="e.g. Semester 1 / I Year I Sem">
+      <div class="subject-head"><span>Subject details</span><button class="text-btn" id="addSubject">＋ Add subject</button></div>
+      <div id="subjects">
+        <div class="subject-row">
+          <input class="sname" placeholder="Subject name">
+          <input class="credits" type="number" min="0.5" step="0.5" placeholder="Credits">
+          <select class="grade"><option value="">Grade</option><option>S</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option><option>AB</option></select>
+          <button class="remove" title="Remove subject">×</button>
+        </div>
+      </div>
+      <button class="primary" id="calculate">Calculate SGPA <span>→</span></button>
+      <div id="calcResult" class="result hidden"></div>
+      <p class="hint">R23 grades: S=10, A=9, B=8, C=7, D=6, E=5, F/AB=0. F and AB are included with zero points.</p>
+    </section>
+    <section class="panel predictor">
+      <p class="eyebrow">PLAN YOUR NEXT MILESTONE</p><h2>Target CGPA Predictor 🎯</h2>
+      <p class="muted">Find the average SGPA you need in your remaining credits to reach your goal.</p>
+      <label>Target CGPA (0–10)</label><input id="target" type="number" min="0" max="10" step="0.01" placeholder="e.g. 8.5">
+      <label>Remaining credits</label><input id="futureCredits" type="number" min="0.5" step="0.5" placeholder="e.g. 24">
+      <button class="secondary" id="predict">Predict my target ✨</button>
+      <div id="prediction" class="prediction-box hidden"></div>
+    </section>
+  </div>
+  <section class="panel chart-panel">
+    <div class="section-head"><div><p class="eyebrow">SEE YOUR GROWTH</p><h2>Performance overview</h2></div><span class="muted">Semester-wise SGPA</span></div>
+    {% if history %}
+      <canvas id="performanceChart" height="105"></canvas>
+    {% else %}
+      <div class="empty-chart">📈<b>Your chart will appear here</b><span>Save your first semester result to see your progress.</span></div>
+    {% endif %}
+  </section>
+  <section class="panel" id="history">
+    <div class="section-head"><div><p class="eyebrow">YOUR RECORDS</p><h2>Semester history</h2></div><a class="text-btn" href="/report.pdf">Download report ↓</a></div>
+    {% if history %}
+    <div class="table-wrap"><table><thead><tr><th>Semester</th><th>SGPA</th><th>Credits</th><th>Saved on</th><th></th></tr></thead><tbody>
+    {% for item in history %}
+    <tr><td><b>{{ item.semester }}</b></td><td><span class="score">{{ "%.2f"|format(item.sgpa) }}</span></td><td>{{ "%.1f"|format(item.total_credits) }}</td><td>{{ item.created_at }}</td><td><button class="delete" data-id="{{ item.id }}">Delete</button></td></tr>
+    {% endfor %}
+    </tbody></table></div>
+    {% else %}<div class="empty">No semester records yet. Calculate your first SGPA above!</div>{% endif %}
+  </section>
+  <footer>Made for students, with 💜 · MyAcademic Mini Project</footer>
+</main>
+<script>
+const gradePoints = {{ grade_points|tojson }};
+const subjects = document.getElementById('subjects');
+document.getElementById('addSubject').onclick = () => {
+  const row = document.createElement('div'); row.className = 'subject-row';
+  row.innerHTML = `<input class="sname" placeholder="Subject name"><input class="credits" type="number" min="0.5" step="0.5" placeholder="Credits"><select class="grade"><option value="">Grade</option><option>S</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option><option>AB</option></select><button class="remove" title="Remove subject">×</button>`;
+  subjects.appendChild(row);
+};
+subjects.addEventListener('click', e => { if(e.target.classList.contains('remove')) { if(subjects.children.length>1) e.target.parentElement.remove(); } });
+document.getElementById('calculate').onclick = async () => {
+  const payload = {semester: document.getElementById('semester').value, subjects:[...subjects.querySelectorAll('.subject-row')].map(r=>({name:r.querySelector('.sname').value,credits:r.querySelector('.credits').value,grade:r.querySelector('.grade').value}))};
+  const box=document.getElementById('calcResult'); box.classList.remove('hidden');
+  try {
+    const res=await fetch('/api/calculate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const data=await res.json();
+    if(!res.ok) throw new Error(data.error);
+    box.innerHTML=`<b>🎉 Your SGPA is ${data.sgpa.toFixed(2)}</b><span>Credits: ${data.total_credits} · Updated CGPA: ${data.cgpa.toFixed(2)}</span><small>${data.message}</small>`;
+    setTimeout(()=>location.reload(),1700);
+  } catch(err) { box.innerHTML=`<b>Check your details</b><span>${err.message}</span>`; }
+};
+document.getElementById('predict').onclick=async()=>{
+ const box=document.getElementById('prediction'); box.classList.remove('hidden');
+ try{
+  const res=await fetch('/api/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target:document.getElementById('target').value,future_credits:document.getElementById('futureCredits').value})});
+  const d=await res.json(); if(!res.ok) throw new Error(d.error);
+  box.innerHTML=`<b>${d.required_sgpa.toFixed(2)} / 10 required</b><span>${d.message}</span>`;
+ }catch(e){box.innerHTML=`<span>${e.message}</span>`;}
+};
+document.querySelectorAll('.delete').forEach(btn=>btn.onclick=async()=>{
+ if(confirm('Delete this semester record?')){await fetch('/api/delete/'+btn.dataset.id,{method:'POST'});location.reload();}
+});
+{% if history %}
+new Chart(document.getElementById('performanceChart'),{type:'line',data:{labels:{{ chart_labels|tojson }},datasets:[{label:'SGPA',data:{{ chart_values|tojson }},borderColor:'#7867e8',backgroundColor:'rgba(120,103,232,.13)',fill:true,tension:.35,pointRadius:5,pointBackgroundColor:'#ff76a8'}]},options:{responsive:true,scales:{y:{min:0,max:10,ticks:{stepSize:2}}},plugins:{legend:{display:false}}}});
+{% endif %}
+</script>
+</body></html>

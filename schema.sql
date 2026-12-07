@@ -1,0 +1,16 @@
+CREATE TABLE IF NOT EXISTS semesters (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ semester TEXT NOT NULL,
+ sgpa REAL NOT NULL,
+ total_credits REAL NOT NULL,
+ created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS subjects (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ semester_id INTEGER NOT NULL,
+ subject_name TEXT NOT NULL,
+ credits REAL NOT NULL,
+ grade TEXT NOT NULL,
+ grade_point REAL NOT NULL,
+ FOREIGN KEY (semester_id) REFERENCES semesters(id) ON DELETE CASCADE
+);
